@@ -2,13 +2,16 @@ package main
 
 import (
 	"database/sql"
+	"embed"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
+	"strings"
 
 	"uuid"
 
@@ -16,6 +19,9 @@ import (
 	"github.com/tyler-smith/go-bip39"
 	_ "modernc.org/sqlite"
 )
+
+//go:embed registration.sql
+var registrationSQL embed.FS
 
 const (
 	defaultDescription = "registration"
@@ -89,17 +95,8 @@ func parseRegistrationArgs(args []string) (int, string, error) {
 }
 
 func register(database *sql.DB, port int) (uuid.UUID, uuid.UUID, error) {
-	const schema = `
-CREATE TABLE IF NOT EXISTS settings (
-    port INTEGER NOT NULL,
-    server_id TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS registration (
-    uuid TEXT PRIMARY KEY,
-    description TEXT NOT NULL
-);`
-	if _, err := database.Exec(schema); err != nil {
-		return uuid.Nil(), uuid.Nil(), fmt.Errorf("create database schema: %w", err)
+	if err := applyMigrations(database); err != nil {
+		return uuid.Nil(), uuid.Nil(), err
 	}
 
 	serverID, err := loadOrCreateServerID(database, port)
@@ -111,10 +108,11 @@ CREATE TABLE IF NOT EXISTS registration (
 	if err != nil {
 		return uuid.Nil(), uuid.Nil(), fmt.Errorf("create registration uuid: %w", err)
 	}
-	if _, err := database.Exec(
-		"INSERT INTO registration (uuid, description) VALUES (?, ?)",
-		registrationID.String(), defaultDescription,
-	); err != nil {
+	insertRegistration, err := sqlStatement("statement", "insert_registration")
+	if err != nil {
+		return uuid.Nil(), uuid.Nil(), err
+	}
+	if _, err := database.Exec(insertRegistration, registrationID.String(), defaultDescription); err != nil {
 		return uuid.Nil(), uuid.Nil(), fmt.Errorf("save registration: %w", err)
 	}
 
@@ -123,14 +121,22 @@ CREATE TABLE IF NOT EXISTS registration (
 
 func loadOrCreateServerID(database *sql.DB, port int) (uuid.UUID, error) {
 	var serverIDText string
-	err := database.QueryRow("SELECT server_id FROM settings LIMIT 1").Scan(&serverIDText)
+	selectServerID, err := sqlStatement("statement", "select_server_id")
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	err = database.QueryRow(selectServerID).Scan(&serverIDText)
 	switch {
 	case err == nil:
 		serverID, parseErr := uuid.Parse(serverIDText)
 		if parseErr != nil {
 			return uuid.Nil(), fmt.Errorf("read server id: %w", parseErr)
 		}
-		if _, updateErr := database.Exec("UPDATE settings SET port = ?", port); updateErr != nil {
+		updateSettingsPort, updateErr := sqlStatement("statement", "update_settings_port")
+		if updateErr != nil {
+			return uuid.Nil(), updateErr
+		}
+		if _, updateErr := database.Exec(updateSettingsPort, port); updateErr != nil {
 			return uuid.Nil(), fmt.Errorf("update settings: %w", updateErr)
 		}
 		return serverID, nil
@@ -142,13 +148,140 @@ func loadOrCreateServerID(database *sql.DB, port int) (uuid.UUID, error) {
 	if err != nil {
 		return uuid.Nil(), fmt.Errorf("create server uuid: %w", err)
 	}
-	if _, err := database.Exec(
-		"INSERT INTO settings (port, server_id) VALUES (?, ?)",
-		port, serverID.String(),
-	); err != nil {
+	insertSettings, err := sqlStatement("statement", "insert_settings")
+	if err != nil {
+		return uuid.Nil(), err
+	}
+	if _, err := database.Exec(insertSettings, port, serverID.String()); err != nil {
 		return uuid.Nil(), fmt.Errorf("save settings: %w", err)
 	}
 	return serverID, nil
+}
+
+func applyMigrations(database *sql.DB) error {
+	migrations, err := sqlMigrations()
+	if err != nil {
+		return err
+	}
+	return applyMigrationSet(database, migrations)
+}
+
+func applyMigrationSet(database *sql.DB, migrations map[int]string) error {
+	versions := make([]int, 0, len(migrations))
+	for version := range migrations {
+		versions = append(versions, version)
+	}
+	sort.Ints(versions)
+
+	for _, version := range versions {
+		if version == 0 {
+			transaction, err := database.Begin()
+			if err != nil {
+				return fmt.Errorf("begin migration %d: %w", version, err)
+			}
+			if _, err := transaction.Exec(migrations[version]); err != nil {
+				_ = transaction.Rollback()
+				return fmt.Errorf("apply migration %d: %w", version, err)
+			}
+			if err := transaction.Commit(); err != nil {
+				return fmt.Errorf("commit migration %d: %w", version, err)
+			}
+			continue
+		}
+		applied, err := migrationApplied(database, version)
+		if err != nil {
+			return fmt.Errorf("check migration %d: %w", version, err)
+		}
+		if applied {
+			continue
+		}
+
+		transaction, err := database.Begin()
+		if err != nil {
+			return fmt.Errorf("begin migration %d: %w", version, err)
+		}
+		if _, err := transaction.Exec(migrations[version]); err != nil {
+			_ = transaction.Rollback()
+			return fmt.Errorf("apply migration %d: %w", version, err)
+		}
+		recordMigration, err := sqlStatement("statement", "record_migration")
+		if err != nil {
+			_ = transaction.Rollback()
+			return err
+		}
+		if _, err := transaction.Exec(recordMigration, version); err != nil {
+			_ = transaction.Rollback()
+			return fmt.Errorf("record migration %d: %w", version, err)
+		}
+		if err := transaction.Commit(); err != nil {
+			return fmt.Errorf("commit migration %d: %w", version, err)
+		}
+	}
+	return nil
+}
+
+func sqlMigrations() (map[int]string, error) {
+	sections, err := sqlSections("migration")
+	if err != nil {
+		return nil, err
+	}
+	migrations := make(map[int]string, len(sections))
+	for versionText, migration := range sections {
+		version, err := strconv.Atoi(versionText)
+		if err != nil || version < 0 {
+			return nil, fmt.Errorf("invalid migration version %q", versionText)
+		}
+		migrations[version] = migration
+	}
+	return migrations, nil
+}
+
+func migrationApplied(database *sql.DB, version int) (bool, error) {
+	query, err := sqlStatement("statement", "migration_applied")
+	if err != nil {
+		return false, err
+	}
+	var result int
+	err = database.QueryRow(query, version).Scan(&result)
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, sql.ErrNoRows):
+		return false, nil
+	default:
+		return false, err
+	}
+}
+
+func sqlStatement(kind, name string) (string, error) {
+	sections, err := sqlSections(kind)
+	if err != nil {
+		return "", err
+	}
+	statement, ok := sections[name]
+	if !ok {
+		return "", fmt.Errorf("SQL %s %q not found", kind, name)
+	}
+	return statement, nil
+}
+
+func sqlSections(kind string) (map[string]string, error) {
+	contents, err := registrationSQL.ReadFile("registration.sql")
+	if err != nil {
+		return nil, fmt.Errorf("read SQL file: %w", err)
+	}
+
+	sections := make(map[string]string)
+	marker := "-- " + kind + ": "
+	for _, section := range strings.Split(string(contents), marker)[1:] {
+		lines := strings.SplitN(section, "\n", 2)
+		if len(lines) != 2 {
+			continue
+		}
+		name := strings.TrimSpace(lines[0])
+		sections[name] = strings.TrimSpace(strings.Split(lines[1], "-- ")[0])
+	}
+	return sections, nil
 }
 
 func newUUID() (uuid.UUID, error) {
