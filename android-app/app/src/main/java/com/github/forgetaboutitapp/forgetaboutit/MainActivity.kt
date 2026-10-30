@@ -1,5 +1,6 @@
 package com.github.forgetaboutitapp.forgetaboutit
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -82,7 +83,12 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     ) { innerPadding ->
-                        MainScreen(modifier = Modifier.padding(innerPadding))
+                        MainScreen(
+                            onOpenQuestions = {
+                                startActivity(Intent(this, QuestionListActivity::class.java))
+                            },
+                            modifier = Modifier.padding(innerPadding)
+                        )
                     }
             }
 
@@ -143,6 +149,7 @@ private val ThemeMode.label: String
 
 @Composable
 internal fun MainScreen(
+    onOpenQuestions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -157,5 +164,11 @@ internal fun MainScreen(
             text = "This app runs locally.",
             modifier = Modifier.padding(top = 8.dp)
         )
+        androidx.compose.material3.Button(
+            onClick = onOpenQuestions,
+            modifier = Modifier.padding(top = 16.dp)
+        ) {
+            Text("Questions")
+        }
     }
 }
