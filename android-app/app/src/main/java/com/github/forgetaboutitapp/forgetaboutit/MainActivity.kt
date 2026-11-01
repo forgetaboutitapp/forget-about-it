@@ -20,23 +20,31 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.forgetaboutitapp.forgetaboutit.ui.theme.ForgetAboutItTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
+    private val database by lazy { QuestionDatabase.getInstance(applicationContext) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -45,6 +53,7 @@ class MainActivity : ComponentActivity() {
             var menuExpanded by rememberSaveable { mutableStateOf(false) }
             var settingsOpen by rememberSaveable { mutableStateOf(false) }
             var themeMode by rememberSaveable { mutableStateOf(ThemeMode.SYSTEM) }
+            val snackbarHostState = remember { SnackbarHostState() }
             val darkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -57,6 +66,7 @@ class MainActivity : ComponentActivity() {
             ) {
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
+                        snackbarHost = { SnackbarHost(snackbarHostState) },
                         topBar = {
                             TopAppBar(
                                 title = { Text("Forget About It") },
@@ -89,6 +99,25 @@ class MainActivity : ComponentActivity() {
                             },
                             modifier = Modifier.padding(innerPadding)
                         )
+                    }
+                    LaunchedEffect(Unit) {
+                        val schedulerAvailable = withContext(Dispatchers.IO) { database.hasScheduler() }
+                        if (!schedulerAvailable) {
+                            val result = snackbarHostState.showSnackbar(
+                                message = "No scheduler available",
+                                actionLabel = "Download default"
+                            )
+                            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                try {
+                                    val scheduler = withContext(Dispatchers.IO) {
+                                        parseScheduler(downloadScheduler())
+                                    }
+                                    withContext(Dispatchers.IO) { database.insertScheduler(scheduler) }
+                                } catch (_: Exception) {
+                                    snackbarHostState.showSnackbar("Unable to download scheduler")
+                                }
+                            }
+                        }
                     }
             }
 

@@ -93,6 +93,40 @@ class AddQuestionRobolectricTest {
     }
 
     @Test
+    fun schedulerTableAndCurrentSchedulerSettingAreCreated() {
+        val schedulerColumns = database.readableDatabase.rawQuery(
+            "PRAGMA table_info(scheduler)",
+            null
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    put(
+                        cursor.getString(cursor.getColumnIndexOrThrow("name")),
+                        cursor.getString(cursor.getColumnIndexOrThrow("dflt_value"))
+                    )
+                }
+            }
+        }
+        assertEquals(10, schedulerColumns.size)
+        assertTrue(schedulerColumns.containsKey("id"))
+        assertEquals("'{}'", schedulerColumns["settings_schema"])
+        assertEquals("'{}'", schedulerColumns["settings_value"])
+
+        database.readableDatabase.query(
+            "settings",
+            arrayOf("current_scheduler"),
+            null,
+            null,
+            null,
+            null,
+            null
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertTrue(cursor.isNull(cursor.getColumnIndexOrThrow("current_scheduler")))
+        }
+    }
+
+    @Test
     fun answerMustContainNonWhitespaceText() {
         assertThrows(IllegalArgumentException::class.java) {
             parseQuestionInput("question", "   ", "", "tag")
