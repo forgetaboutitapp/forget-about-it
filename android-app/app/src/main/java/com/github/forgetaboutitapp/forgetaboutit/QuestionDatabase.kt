@@ -2,6 +2,7 @@ package com.github.forgetaboutitapp.forgetaboutit
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.nio.ByteBuffer
@@ -86,7 +87,7 @@ internal class QuestionDatabase private constructor(context: Context) :
 
     fun insertQuestion(question: NewQuestion): Long {
         val database = writableDatabase
-        val questionId = question.question.toQuestionId()
+        val questionId = database.findAvailableQuestionId(question.question)
         val now = System.currentTimeMillis()
         database.beginTransaction()
         try {
@@ -188,7 +189,6 @@ internal class QuestionDatabase private constructor(context: Context) :
     fun updateQuestion(questionId: Long, question: NewQuestion): Boolean {
         val existingQuestion = getQuestions().firstOrNull { it.questionId == questionId } ?: return false
         val database = writableDatabase
-        val updatedQuestionId = question.question.toQuestionId()
         val latestModifications = System.currentTimeMillis()
         database.beginTransaction()
         try {
@@ -201,7 +201,7 @@ internal class QuestionDatabase private constructor(context: Context) :
                 QUESTIONS_TABLE,
                 null,
                 ContentValues().apply {
-                    put(QUESTION_ID_COLUMN, updatedQuestionId)
+                    put(QUESTION_ID_COLUMN, questionId)
                     put(QUESTION_COLUMN, question.question)
                     put(ANSWER_COLUMN, question.answer)
                     put(MNEMONIC_COLUMN, question.mnemonic)
@@ -220,7 +220,7 @@ internal class QuestionDatabase private constructor(context: Context) :
                     QUESTION_TAGS_TABLE,
                     null,
                     ContentValues().apply {
-                        put(QUESTION_ID_COLUMN, updatedQuestionId)
+                        put(QUESTION_ID_COLUMN, questionId)
                         put(TAG_COLUMN, tag)
                     }
                 )
@@ -239,6 +239,29 @@ internal class QuestionDatabase private constructor(context: Context) :
             }
         }
         super.close()
+    }
+
+    private fun SQLiteDatabase.findAvailableQuestionId(question: String): Long {
+        var questionId = question.toQuestionId()
+        while (true) {
+            query(
+                QUESTIONS_TABLE,
+                arrayOf(QUESTION_COLUMN),
+                "$QUESTION_ID_COLUMN = ?",
+                arrayOf(questionId.toString()),
+                null,
+                null,
+                null
+            ).use { cursor ->
+                if (!cursor.moveToFirst()) {
+                    return questionId
+                }
+                if (cursor.getString(cursor.getColumnIndexOrThrow(QUESTION_COLUMN)) == question) {
+                    throw SQLiteConstraintException("Question already exists.")
+                }
+            }
+            questionId++
+        }
     }
 
     companion object {

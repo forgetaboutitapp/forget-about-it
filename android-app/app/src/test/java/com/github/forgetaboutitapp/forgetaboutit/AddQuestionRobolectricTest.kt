@@ -1,11 +1,14 @@
 package com.github.forgetaboutitapp.forgetaboutit
 
 import android.content.Context
+import android.os.SystemClock
 import android.database.sqlite.SQLiteConstraintException
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +49,47 @@ class AddQuestionRobolectricTest {
         assertThrows(SQLiteConstraintException::class.java) {
             database.insertQuestion(input(question = "What is Kotlin?"))
         }
+    }
+
+    @Test
+    fun editingQuestionUpdatesContentAndModificationDateButPreservesIdAndCreationDate() {
+        database.insertQuestion(input(question = "What is Kotlin?"))
+        val originalQuestion = database.getQuestions().single()
+        SystemClock.sleep(10)
+
+        assertTrue(
+            database.updateQuestion(
+                originalQuestion.questionId,
+                input(
+                    question = "What is Android?",
+                    answer = "An updated answer",
+                    tags = "updated-tag another-tag"
+                )
+            )
+        )
+
+        val updatedQuestion = database.getQuestions().single()
+        assertEquals(originalQuestion.questionId, updatedQuestion.questionId)
+        assertEquals("What is Android?", updatedQuestion.question)
+        assertEquals("An updated answer", updatedQuestion.answer)
+        assertEquals(setOf("updated-tag", "another-tag"), updatedQuestion.tags)
+        assertTrue(updatedQuestion.latestModifications > originalQuestion.latestModifications)
+        assertEquals(originalQuestion.timeAdded, updatedQuestion.timeAdded)
+    }
+
+    @Test
+    fun editingThenAddingOriginalQuestionKeepsBothQuestions() {
+        val originalId = database.insertQuestion(input(question = "Q1", answer = "A1"))
+        assertTrue(database.updateQuestion(originalId, input(question = "Q2", answer = "A2")))
+        val newQuestionId = database.insertQuestion(input(question = "Q1", answer = "B"))
+
+        val questions = database.getQuestions().associateBy { it.question }
+        assertEquals(2, questions.size)
+        assertEquals("A2", questions.getValue("Q2").answer)
+        assertEquals("B", questions.getValue("Q1").answer)
+        assertEquals(originalId, questions.getValue("Q2").questionId)
+        assertEquals(newQuestionId, questions.getValue("Q1").questionId)
+        assertNotEquals(originalId, newQuestionId)
     }
 
     @Test

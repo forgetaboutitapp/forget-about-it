@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -190,7 +191,7 @@ private fun TableCell(
     Text(
         text = text,
         modifier = Modifier.width(width),
-        style = style,
+        style = style.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
         maxLines = 3,
         overflow = TextOverflow.Ellipsis
     )
