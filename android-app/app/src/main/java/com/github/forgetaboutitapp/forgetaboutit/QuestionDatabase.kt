@@ -25,6 +25,15 @@ internal data class QuestionRecord(
     val latestModifications: Long
 )
 
+internal data class SchedulerInfo(
+    val sourceId: Long,
+    val indexUrl: String,
+    val name: String,
+    val version: String,
+    val versionId: Long,
+    val isActive: Boolean
+)
+
 internal class QuestionDatabase private constructor(context: Context) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
@@ -66,6 +75,7 @@ internal class QuestionDatabase private constructor(context: Context) :
         db.execSQL("CREATE INDEX index_question_tags_tag ON question_tags(tag)")
         db.execSQL("CREATE INDEX index_questions_time_added ON questions(time_added)")
         createSchedulerTables(db)
+        createSchedulerSourcesTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -80,7 +90,9 @@ internal class QuestionDatabase private constructor(context: Context) :
                         "UPDATE $QUESTIONS_TABLE SET $LATEST_MODIFICATIONS_COLUMN = $TIME_ADDED_COLUMN"
                     )
                 }
-                2 -> createSchedulerTables(db)
+                // Migration 3 adds the legacy hyphenated settings columns, and migration 4
+                // renames them. Create the version-2 schema here so that sequence can run.
+                2 -> createSchedulerTables(db, includeSettingsColumns = false)
                 3 -> {
                     db.execSQL(
                         "ALTER TABLE $SCHEDULER_TABLE ADD COLUMN \"settings-schema\" TEXT NOT NULL DEFAULT ''"
@@ -98,6 +110,21 @@ internal class QuestionDatabase private constructor(context: Context) :
                     )
                     db.execSQL(
                         "UPDATE $SCHEDULER_TABLE SET $SCHEDULER_SETTINGS_SCHEMA_COLUMN = '{}', $SCHEDULER_SETTINGS_VALUE_COLUMN = '{}' WHERE $SCHEDULER_SETTINGS_SCHEMA_COLUMN = '' OR $SCHEDULER_SETTINGS_VALUE_COLUMN = ''"
+                    )
+                }
+                5 -> {
+                    db.execSQL(
+                        "ALTER TABLE $SCHEDULER_TABLE ADD COLUMN $SCHEDULER_VERSION_ID_COLUMN INTEGER NOT NULL DEFAULT 0"
+                    )
+                    db.execSQL(
+                        "UPDATE $SCHEDULER_TABLE SET $SCHEDULER_VERSION_ID_COLUMN = $SCHEDULER_ID_COLUMN"
+                    )
+                    createSchedulerSourcesTable(db)
+                    db.execSQL(
+                        "INSERT INTO $SCHEDULER_SOURCES_TABLE (index_url, name, version_id, scheduler_id) " +
+                            "SELECT '$DEFAULT_SCHEDULER_URL', $SCHEDULER_NAME_COLUMN, $SCHEDULER_VERSION_ID_COLUMN, $SCHEDULER_ID_COLUMN " +
+                            "FROM $SCHEDULER_TABLE WHERE $SCHEDULER_ID_COLUMN = " +
+                            "(SELECT $CURRENT_SCHEDULER_COLUMN FROM $SETTINGS_TABLE WHERE id = 1)"
                     )
                 }
                 else -> error("Missing migration from database version $version")
@@ -199,26 +226,84 @@ internal class QuestionDatabase private constructor(context: Context) :
         return questions
     }
 
-    fun hasScheduler(): Boolean = readableDatabase.query(
-        SCHEDULER_TABLE,
-        arrayOf(SCHEDULER_ID_COLUMN),
-        null,
-        null,
-        null,
-        null,
-        null,
-        "1"
-    ).use { it.moveToFirst() }
+    fun getSchedulerInfos(): List<SchedulerInfo> = readableDatabase.rawQuery(
+        """SELECT ss.source_id, ss.index_url, ss.name, s.$SCHEDULER_VERSION_COLUMN,
+            ss.version_id, (settings.$CURRENT_SCHEDULER_COLUMN = ss.scheduler_id)
+            FROM $SCHEDULER_SOURCES_TABLE ss
+            JOIN $SCHEDULER_TABLE s ON s.$SCHEDULER_ID_COLUMN = ss.scheduler_id
+            LEFT JOIN $SETTINGS_TABLE settings ON settings.id = 1
+            ORDER BY ss.source_id""",
+        null
+    ).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) {
+                add(
+                    SchedulerInfo(
+                        sourceId = cursor.getLong(0),
+                        indexUrl = cursor.getString(1),
+                        name = cursor.getString(2),
+                        version = cursor.getString(3),
+                        versionId = cursor.getLong(4),
+                        isActive = cursor.getInt(5) == 1
+                    )
+                )
+            }
+        }
+    }
 
-    fun insertScheduler(scheduler: Scheduler) {
+    fun selectScheduler(sourceId: Long) {
+        writableDatabase.execSQL(
+            "UPDATE $SETTINGS_TABLE SET $CURRENT_SCHEDULER_COLUMN = " +
+                "(SELECT scheduler_id FROM $SCHEDULER_SOURCES_TABLE WHERE source_id = ?) WHERE id = 1",
+            arrayOf(sourceId)
+        )
+    }
+
+    fun deleteScheduler(sourceId: Long) {
         val database = writableDatabase
         database.beginTransaction()
         try {
+            val schedulerId = database.rawQuery(
+                "SELECT scheduler_id FROM $SCHEDULER_SOURCES_TABLE WHERE source_id = ?",
+                arrayOf(sourceId.toString())
+            ).use { if (it.moveToFirst()) it.getLong(0) else null }
+            database.delete(SCHEDULER_SOURCES_TABLE, "source_id = ?", arrayOf(sourceId.toString()))
+            if (schedulerId != null) {
+                database.delete(SCHEDULER_TABLE, "$SCHEDULER_ID_COLUMN = ?", arrayOf(schedulerId.toString()))
+            }
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+    }
+
+    fun saveScheduler(indexUrl: String, scheduler: Scheduler) {
+        val database = writableDatabase
+        database.beginTransaction()
+        try {
+            val activeSchedulerId = database.rawQuery(
+                "SELECT $CURRENT_SCHEDULER_COLUMN FROM $SETTINGS_TABLE WHERE id = 1",
+                null
+            ).use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+            val sourceId = database.rawQuery(
+                "SELECT source_id FROM $SCHEDULER_SOURCES_TABLE WHERE index_url = ?",
+                arrayOf(indexUrl)
+            ).use { if (it.moveToFirst()) it.getLong(0) else null }
+            val previousSchedulerId = sourceId?.let {
+                database.rawQuery(
+                    "SELECT scheduler_id FROM $SCHEDULER_SOURCES_TABLE WHERE source_id = ?",
+                    arrayOf(it.toString())
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+            }
+            val nextRecordId = database.rawQuery(
+                "SELECT COALESCE(MAX($SCHEDULER_ID_COLUMN), 0) + 1 FROM $SCHEDULER_TABLE",
+                null
+            ).use { it.moveToFirst(); it.getLong(0) }
             database.insertOrThrow(
                 SCHEDULER_TABLE,
                 null,
                 ContentValues().apply {
-                    put(SCHEDULER_ID_COLUMN, scheduler.id)
+                    put(SCHEDULER_ID_COLUMN, nextRecordId)
                     put(SCHEDULER_NAME_COLUMN, scheduler.name)
                     put(SCHEDULER_DESCRIPTION_COLUMN, scheduler.description)
                     put(SCHEDULER_VERSION_COLUMN, scheduler.version)
@@ -228,14 +313,47 @@ internal class QuestionDatabase private constructor(context: Context) :
                     put(SCHEDULER_DATA_COLUMN, scheduler.data)
                     put(SCHEDULER_SETTINGS_SCHEMA_COLUMN, scheduler.settingsSchema)
                     put(SCHEDULER_SETTINGS_VALUE_COLUMN, scheduler.settingsValue)
+                    put(SCHEDULER_VERSION_ID_COLUMN, scheduler.id)
                 }
             )
-            database.update(
-                SETTINGS_TABLE,
-                ContentValues().apply { put(CURRENT_SCHEDULER_COLUMN, scheduler.id) },
-                "id = 1",
-                null
-            )
+            if (sourceId == null) {
+                database.insertOrThrow(
+                    SCHEDULER_SOURCES_TABLE,
+                    null,
+                    ContentValues().apply {
+                        put(SCHEDULER_SOURCE_INDEX_URL_COLUMN, indexUrl)
+                        put(SCHEDULER_NAME_COLUMN, scheduler.name)
+                        put(SCHEDULER_SOURCE_VERSION_ID_COLUMN, scheduler.id)
+                        put(SCHEDULER_SOURCE_SCHEDULER_ID_COLUMN, nextRecordId)
+                    }
+                )
+            } else {
+                database.update(
+                    SCHEDULER_SOURCES_TABLE,
+                    ContentValues().apply {
+                        put(SCHEDULER_NAME_COLUMN, scheduler.name)
+                        put(SCHEDULER_SOURCE_VERSION_ID_COLUMN, scheduler.id)
+                        put(SCHEDULER_SOURCE_SCHEDULER_ID_COLUMN, nextRecordId)
+                    },
+                    "source_id = ?",
+                    arrayOf(sourceId.toString())
+                )
+            }
+            if (previousSchedulerId != null) {
+                database.delete(
+                    SCHEDULER_TABLE,
+                    "$SCHEDULER_ID_COLUMN = ?",
+                    arrayOf(previousSchedulerId.toString())
+                )
+            }
+            if (sourceId == null || previousSchedulerId == activeSchedulerId) {
+                database.update(
+                    SETTINGS_TABLE,
+                    ContentValues().apply { put(CURRENT_SCHEDULER_COLUMN, nextRecordId) },
+                    "id = 1",
+                    null
+                )
+            }
             database.setTransactionSuccessful()
         } finally {
             database.endTransaction()
@@ -328,7 +446,15 @@ internal class QuestionDatabase private constructor(context: Context) :
         }
     }
 
-    private fun createSchedulerTables(database: SQLiteDatabase) {
+    private fun createSchedulerTables(
+        database: SQLiteDatabase,
+        includeSettingsColumns: Boolean = true
+    ) {
+        val settingsColumns = if (includeSettingsColumns) {
+            ",\n                $SCHEDULER_SETTINGS_SCHEMA_COLUMN TEXT NOT NULL DEFAULT '{}',\n                $SCHEDULER_SETTINGS_VALUE_COLUMN TEXT NOT NULL DEFAULT '{}',\n                $SCHEDULER_VERSION_ID_COLUMN INTEGER NOT NULL DEFAULT 0"
+        } else {
+            ""
+        }
         database.execSQL(
             """
             CREATE TABLE $SCHEDULER_TABLE (
@@ -339,9 +465,7 @@ internal class QuestionDatabase private constructor(context: Context) :
                 $SCHEDULER_LICENSE_COLUMN TEXT NOT NULL,
                 $SCHEDULER_SOURCE_URL_COLUMN TEXT NOT NULL,
                 $SCHEDULER_MINIMUM_RELEASE_VERSION_COLUMN INTEGER NOT NULL,
-                $SCHEDULER_DATA_COLUMN BLOB NOT NULL,
-                $SCHEDULER_SETTINGS_SCHEMA_COLUMN TEXT NOT NULL DEFAULT '{}',
-                $SCHEDULER_SETTINGS_VALUE_COLUMN TEXT NOT NULL DEFAULT '{}'
+                $SCHEDULER_DATA_COLUMN BLOB NOT NULL$settingsColumns
             )
             """.trimIndent()
         )
@@ -359,9 +483,26 @@ internal class QuestionDatabase private constructor(context: Context) :
         database.execSQL("INSERT INTO $SETTINGS_TABLE (id) VALUES (1)")
     }
 
+    private fun createSchedulerSourcesTable(database: SQLiteDatabase) {
+        database.execSQL(
+            """
+            CREATE TABLE $SCHEDULER_SOURCES_TABLE (
+                source_id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                $SCHEDULER_SOURCE_INDEX_URL_COLUMN TEXT NOT NULL UNIQUE,
+                $SCHEDULER_NAME_COLUMN TEXT NOT NULL,
+                $SCHEDULER_SOURCE_VERSION_ID_COLUMN INTEGER NOT NULL,
+                $SCHEDULER_SOURCE_SCHEDULER_ID_COLUMN INTEGER NOT NULL UNIQUE,
+                FOREIGN KEY ($SCHEDULER_SOURCE_SCHEDULER_ID_COLUMN)
+                    REFERENCES $SCHEDULER_TABLE($SCHEDULER_ID_COLUMN)
+                    ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+    }
+
     companion object {
         private const val DATABASE_NAME = "forget_about_it.db"
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
         private const val QUESTIONS_TABLE = "questions"
         private const val TAGS_TABLE = "tags"
         private const val QUESTION_TAGS_TABLE = "question_tags"
@@ -383,6 +524,11 @@ internal class QuestionDatabase private constructor(context: Context) :
         private const val SCHEDULER_DATA_COLUMN = "data"
         private const val SCHEDULER_SETTINGS_SCHEMA_COLUMN = "settings_schema"
         private const val SCHEDULER_SETTINGS_VALUE_COLUMN = "settings_value"
+        private const val SCHEDULER_VERSION_ID_COLUMN = "version_id"
+        private const val SCHEDULER_SOURCES_TABLE = "scheduler_sources"
+        private const val SCHEDULER_SOURCE_INDEX_URL_COLUMN = "index_url"
+        private const val SCHEDULER_SOURCE_VERSION_ID_COLUMN = "version_id"
+        private const val SCHEDULER_SOURCE_SCHEDULER_ID_COLUMN = "scheduler_id"
         private const val SETTINGS_TABLE = "settings"
         private const val CURRENT_SCHEDULER_COLUMN = "current_scheduler"
         private val lock = Any()

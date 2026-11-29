@@ -1,6 +1,5 @@
 package com.github.forgetaboutitapp.forgetaboutit
 
-import android.util.Base64
 import org.json.JSONArray
 import java.net.URL
 
@@ -9,6 +8,7 @@ internal data class Scheduler(
     val name: String,
     val description: String,
     val version: String,
+    val filename: String,
     val license: String,
     val sourceUrl: String,
     val minimumReleaseVersion: Long,
@@ -17,24 +17,64 @@ internal data class Scheduler(
     val settingsValue: String
 )
 
+internal data class SchedulerEdition(
+    val id: Long,
+    val version: String,
+    val release: Boolean
+)
+
 internal fun downloadScheduler(url: URL = URL(DEFAULT_SCHEDULER_URL)): String =
     url.openStream().bufferedReader().use { it.readText() }
 
-internal fun parseScheduler(downloadedScheduler: String): Scheduler {
+internal fun downloadSchedulerFile(filename: String, indexUrl: URL = URL(DEFAULT_SCHEDULER_URL)): ByteArray {
+    require(filename.isNotBlank()) { "Scheduler filename must not be empty" }
+    val fileUrl = URL(indexUrl, filename)
+    return fileUrl.openStream().use { it.readBytes() }
+}
+
+internal fun schedulerEditions(
+    downloadedScheduler: String,
+    includeDebugEditions: Boolean = false
+): List<SchedulerEdition> {
     val schedulers = JSONArray(downloadedScheduler)
-    require(schedulers.length() > 0) { "Scheduler list must not be empty" }
+    return (0 until schedulers.length())
+        .map(schedulers::getJSONObject)
+        .filter { includeDebugEditions || it.optBoolean("release", true) }
+        .map {
+            SchedulerEdition(
+                id = it.getLong("version-id"),
+                version = it.getString("version"),
+                release = it.optBoolean("release", true)
+            )
+        }
+        .sortedByDescending { it.id }
+}
+
+internal fun parseScheduler(
+    downloadedScheduler: String,
+    includeDebugEditions: Boolean = false,
+    versionId: Long? = null
+): Scheduler {
+    val schedulers = JSONArray(downloadedScheduler)
     val scheduler = (0 until schedulers.length())
         .map(schedulers::getJSONObject)
-        .maxBy { it.getLong("version-id") }
+        .filter { includeDebugEditions || it.optBoolean("release", true) }
+        .also { require(it.isNotEmpty()) { "No matching scheduler editions found" } }
+        .let { editions ->
+            if (versionId == null) editions.maxBy { it.getLong("version-id") }
+            else editions.firstOrNull { it.getLong("version-id") == versionId }
+                ?: throw IllegalArgumentException("Selected scheduler version is not available")
+        }
     return Scheduler(
         id = scheduler.getLong("version-id"),
         name = scheduler.getString("name"),
         description = scheduler.getString("description"),
         version = scheduler.getString("version"),
+        filename = scheduler.getString("filename"),
         license = scheduler.getString("license"),
         sourceUrl = scheduler.getString("source-url"),
         minimumReleaseVersion = scheduler.getLong("minimal-release-version"),
-        data = Base64.decode(scheduler.getString("data"), Base64.DEFAULT),
+        data = byteArrayOf(),
         settingsSchema = scheduler.getString("settings-schema"),
         settingsValue = scheduler.getString("settings-default-value")
     )
