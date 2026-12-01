@@ -251,6 +251,15 @@ internal class QuestionDatabase private constructor(context: Context) :
         }
     }
 
+    fun getActiveSchedulerModule(): ByteArray? = readableDatabase.rawQuery(
+        "SELECT $SCHEDULER_DATA_COLUMN FROM $SCHEDULER_TABLE " +
+            "WHERE $SCHEDULER_ID_COLUMN = " +
+            "(SELECT $CURRENT_SCHEDULER_COLUMN FROM $SETTINGS_TABLE WHERE id = 1)",
+        null
+    ).use { cursor ->
+        if (cursor.moveToFirst()) cursor.getBlob(0) else null
+    }
+
     fun selectScheduler(sourceId: Long) {
         writableDatabase.execSQL(
             "UPDATE $SETTINGS_TABLE SET $CURRENT_SCHEDULER_COLUMN = " +

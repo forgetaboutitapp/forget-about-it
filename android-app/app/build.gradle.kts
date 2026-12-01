@@ -1,6 +1,24 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("com.google.protobuf") version "0.10.1"
+}
+
+val schedulerProtoDirectory = layout.buildDirectory.dir("downloaded-protos/v0.1.6")
+val downloadSchedulerProtos by tasks.registering {
+    outputs.dir(schedulerProtoDirectory)
+    doLast {
+        val outputDirectory = schedulerProtoDirectory.get().asFile
+        outputDirectory.mkdirs()
+        val archive = temporaryDir.resolve("protobufs-v0.1.6.zip")
+        java.net.URL("https://buf.build/forgetaboutitapp/protobufs/archive/v0.1.6.zip")
+            .openStream()
+            .use { input -> archive.outputStream().use(input::copyTo) }
+        copy {
+            from(zipTree(archive))
+            into(outputDirectory)
+        }
+    }
 }
 
 android {
@@ -38,6 +56,25 @@ android {
             isIncludeAndroidResources = true
         }
     }
+    sourceSets {
+        getByName("main").proto.srcDir(schedulerProtoDirectory)
+    }
+}
+
+protobuf {
+    protoc {
+        artifact = "com.google.protobuf:protoc:4.36.2"
+    }
+    generateProtoTasks {
+        all().configureEach {
+            dependsOn(downloadSchedulerProtos)
+            builtins {
+                create("java") {
+                    option("lite")
+                }
+            }
+        }
+    }
 }
 
 dependencies {
@@ -47,6 +84,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("run.endive:runtime:1.2.0")
+    implementation("com.google.protobuf:protobuf-javalite:4.36.2")
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
