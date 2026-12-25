@@ -9,18 +9,18 @@
     "--pretty"
   ],
   "disabled": [],
-  "endTimestamp": 1798167094579,
+  "endTimestamp": 1798168501484,
   "failedBuilds": {},
   "fdroiddata": {
-    "commitId": null,
-    "isDirty": false,
-    "modifiedFiles": [],
+    "commitId": "474756c22add10782f47f5406feb985ce2c5e7d8",
+    "isDirty": true,
+    "modifiedFiles": [
+      "index.html",
+      "metadata/com.github.forgetaboutitapp.forgetaboutit.yml"
+    ],
     "untrackedFiles": [
       "config.yml",
-      "index.html",
-      "metadata/com.github.forgetaboutitapp.forgetaboutit.yml",
-      "repo-qr.png",
-      "repo/com.github.forgetaboutitapp.forgetaboutit_3.apk"
+      "repo/com.github.forgetaboutitapp.forgetaboutit_4.apk"
     ]
   },
   "jarsigner": "/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin/jarsigner",
@@ -33,14 +33,14 @@
     "com.github.forgetaboutitapp.forgetaboutit"
   ],
   "stages": {
-    "delete_disabled_builds": 1798167091009,
-    "index.make repo": 1798167092102,
-    "prepare_apps repo": 1798167092101,
-    "process_apks": 1798167091009,
-    "read_added_date_from_all_apks": 1798167092101,
-    "remove_apks": 1798167092100,
-    "scan_repo_files": 1798167092100
+    "delete_disabled_builds": 1798168497628,
+    "index.make repo": 1798168499017,
+    "prepare_apps repo": 1798168499016,
+    "process_apks": 1798168497628,
+    "read_added_date_from_all_apks": 1798168499016,
+    "remove_apks": 1798168499015,
+    "scan_repo_files": 1798168499015
   },
-  "startTimestamp": 1798167090000,
+  "startTimestamp": 1798168497000,
   "subcommand": "update"
 }
