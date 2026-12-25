@@ -1,0 +1,17 @@
+Name: Forget About It
+Summary: Remember what matters.
+Description: |-
+  Forget About It is an Android application for organizing questions
+  and reminders.
+WebSite: https://github.com/forgetaboutitapp/forget-about-it
+IssueTracker: https://github.com/forgetaboutitapp/forget-about-it/issues
+Categories:
+  - Internet
+License: Unknown
+SourceCode: https://github.com/forgetaboutitapp/forget-about-it
+RepoType: git
+Repo: https://github.com/forgetaboutitapp/forget-about-it.git
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 'bd1368729c2096694a44982ac30630e5cd517616'
+CurrentVersionCode: 3

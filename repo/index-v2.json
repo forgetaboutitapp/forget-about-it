@@ -1,0 +1,90 @@
+{
+  "repo": {
+    "name": {
+      "en-US": "Forget About It"
+    },
+    "description": {
+      "en-US": "Official beta and release builds of Forget About It."
+    },
+    "icon": {
+      "en-US": {
+        "name": "/icons/icon.png",
+        "sha256": "82c6f7aee8c0b0561f4e3882820c4840c06016f4c49955509e07e08bf188468b",
+        "size": 856
+      }
+    },
+    "address": "https://forgetaboutitapp.github.io/forget-about-it/repo",
+    "timestamp": 1798167092000,
+    "categories": {
+      "Internet": {
+        "name": {
+          "en-US": "Internet"
+        }
+      }
+    }
+  },
+  "packages": {
+    "com.github.forgetaboutitapp.forgetaboutit": {
+      "metadata": {
+        "added": 1798167092000,
+        "categories": [
+          "Internet"
+        ],
+        "issueTracker": "https://github.com/forgetaboutitapp/forget-about-it/issues",
+        "lastUpdated": 1798167092000,
+        "sourceCode": "https://github.com/forgetaboutitapp/forget-about-it",
+        "webSite": "https://github.com/forgetaboutitapp/forget-about-it",
+        "name": {
+          "en-US": "Forget About It"
+        },
+        "summary": {
+          "en-US": "Remember what matters."
+        },
+        "description": {
+          "en-US": "Forget About It is an Android application for organizing questions\nand reminders."
+        },
+        "preferredSigner": "86a068a613b2c86625349a790eadd991724719dc3664dc92e54438851e70bb62"
+      },
+      "versions": {
+        "ad67a0f840ca3ae1b7e35cbbc9b6309bb9cd258c349628ab001034ccac4d7c48": {
+          "added": 1798167092000,
+          "file": {
+            "name": "/com.github.forgetaboutitapp.forgetaboutit_3.apk",
+            "sha256": "ad67a0f840ca3ae1b7e35cbbc9b6309bb9cd258c349628ab001034ccac4d7c48",
+            "size": 46582530
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a",
+              "armeabi-v7a",
+              "x86",
+              "x86_64"
+            ],
+            "versionName": "bd1368729c2096694a44982ac30630e5cd517616",
+            "versionCode": 3,
+            "usesSdk": {
+              "minSdkVersion": 28,
+              "targetSdkVersion": 36
+            },
+            "signer": {
+              "sha256": [
+                "86a068a613b2c86625349a790eadd991724719dc3664dc92e54438851e70bb62"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.CAMERA"
+              },
+              {
+                "name": "com.github.forgetaboutitapp.forgetaboutit.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

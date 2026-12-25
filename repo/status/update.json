@@ -1,0 +1,46 @@
+{
+  "/etc/issue.net": "Ubuntu 26.04.1 LTS",
+  "antiFeatures": {},
+  "apksigner": "/usr/local/lib/android/sdk/build-tools/37.0.0/apksigner",
+  "archivePolicy0": [],
+  "commandLine": [
+    "/home/runner/.local/bin/fdroid update",
+    "--create-metadata",
+    "--pretty"
+  ],
+  "disabled": [],
+  "endTimestamp": 1798167094579,
+  "failedBuilds": {},
+  "fdroiddata": {
+    "commitId": null,
+    "isDirty": false,
+    "modifiedFiles": [],
+    "untrackedFiles": [
+      "config.yml",
+      "index.html",
+      "metadata/com.github.forgetaboutitapp.forgetaboutit.yml",
+      "repo-qr.png",
+      "repo/com.github.forgetaboutitapp.forgetaboutit_3.apk"
+    ]
+  },
+  "jarsigner": "/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin/jarsigner",
+  "keytool": "/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin/keytool",
+  "needsUpdate": [],
+  "noPackages": [
+    "com.github.forgetaboutitapp.forgetaboutit"
+  ],
+  "noUpdateCheck": [
+    "com.github.forgetaboutitapp.forgetaboutit"
+  ],
+  "stages": {
+    "delete_disabled_builds": 1798167091009,
+    "index.make repo": 1798167092102,
+    "prepare_apps repo": 1798167092101,
+    "process_apks": 1798167091009,
+    "read_added_date_from_all_apks": 1798167092101,
+    "remove_apks": 1798167092100,
+    "scan_repo_files": 1798167092100
+  },
+  "startTimestamp": 1798167090000,
+  "subcommand": "update"
+}

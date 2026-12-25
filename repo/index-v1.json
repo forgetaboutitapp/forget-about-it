@@ -1,0 +1,71 @@
+{
+  "repo": {
+    "timestamp": 1798167092000,
+    "version": 20002,
+    "name": "Forget About It",
+    "icon": "icon.png",
+    "address": "https://forgetaboutitapp.github.io/forget-about-it/repo",
+    "description": "Official beta and release builds of Forget About It."
+  },
+  "requests": {
+    "install": [],
+    "uninstall": []
+  },
+  "apps": [
+    {
+      "categories": [
+        "Internet"
+      ],
+      "suggestedVersionName": "bd1368729c2096694a44982ac30630e5cd517616",
+      "suggestedVersionCode": "3",
+      "description": "Forget About It is an Android application for organizing questions\nand reminders.",
+      "issueTracker": "https://github.com/forgetaboutitapp/forget-about-it/issues",
+      "license": "Unknown",
+      "name": "Forget About It",
+      "sourceCode": "https://github.com/forgetaboutitapp/forget-about-it",
+      "summary": "Remember what matters.",
+      "webSite": "https://github.com/forgetaboutitapp/forget-about-it",
+      "added": 1798167092000,
+      "packageName": "com.github.forgetaboutitapp.forgetaboutit",
+      "lastUpdated": 1798167092000
+    }
+  ],
+  "packages": {
+    "com.github.forgetaboutitapp.forgetaboutit": [
+      {
+        "added": 1798167092000,
+        "apkName": "com.github.forgetaboutitapp.forgetaboutit_3.apk",
+        "hash": "ad67a0f840ca3ae1b7e35cbbc9b6309bb9cd258c349628ab001034ccac4d7c48",
+        "hashType": "sha256",
+        "minSdkVersion": 28,
+        "nativecode": [
+          "arm64-v8a",
+          "armeabi-v7a",
+          "x86",
+          "x86_64"
+        ],
+        "packageName": "com.github.forgetaboutitapp.forgetaboutit",
+        "sig": "699e044eb6bcc4bc8ba6c3fe1a13b136",
+        "signer": "86a068a613b2c86625349a790eadd991724719dc3664dc92e54438851e70bb62",
+        "size": 46582530,
+        "targetSdkVersion": 36,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.CAMERA",
+            null
+          ],
+          [
+            "com.github.forgetaboutitapp.forgetaboutit.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ]
+        ],
+        "versionCode": 3,
+        "versionName": "bd1368729c2096694a44982ac30630e5cd517616"
+      }
+    ]
+  }
+}
