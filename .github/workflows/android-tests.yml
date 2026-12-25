@@ -10,9 +10,6 @@ jobs:
   unit-tests:
     name: JVM unit tests
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android-app
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -39,9 +36,6 @@ jobs:
   instrumentation-tests:
     name: Android instrumentation tests
     runs-on: ubuntu-22.04
-    defaults:
-      run:
-        working-directory: android-app
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -75,4 +69,4 @@ jobs:
           arch: x86_64
           disable-linux-hw-accel: false
           emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics'
-          script: cd android-app && ./gradlew connectedDebugAndroidTest --no-daemon
+          script: ./gradlew connectedDebugAndroidTest --no-daemon

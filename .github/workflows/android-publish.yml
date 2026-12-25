@@ -27,10 +27,8 @@ jobs:
           accept-android-sdk-licenses: true
           packages: 'platforms;android-36'
       - name: Make Gradle wrapper executable
-        working-directory: android-app
         run: chmod +x gradlew
       - name: Run unit tests
-        working-directory: android-app
         run: ./gradlew testDebugUnitTest --no-daemon
       - name: Set build version
         id: version
@@ -45,7 +43,6 @@ jobs:
           fi
           echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
       - name: Build release APK
-        working-directory: android-app
         env:
           ANDROID_SIGNING_KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
         run: |
@@ -87,7 +84,7 @@ jobs:
           keypass: ${FDROID_REPO_KEY_PASSWORD}
           EOF
           chmod 600 config.yml
-          apk="$GITHUB_WORKSPACE/android-app/app/build/outputs/apk/release/app-release.apk"
+          apk="$GITHUB_WORKSPACE/app/build/outputs/apk/release/app-release.apk"
           cp "$apk" "repo/com.github.forgetaboutitapp.forgetaboutit_${{ steps.version.outputs.code }}.apk"
           cat > metadata/com.github.forgetaboutitapp.forgetaboutit.yml <<'EOF'
           Name: Forget About It
@@ -146,5 +143,5 @@ jobs:
           VERSION_NAME: ${{ steps.version.outputs.name }}
         shell: bash
         run: |
-          apk="android-app/app/build/outputs/apk/release/app-release.apk"
+          apk="app/build/outputs/apk/release/app-release.apk"
           gh release create "$GITHUB_REF_NAME" "$apk" --title "$VERSION_NAME" --notes "Release ${VERSION_NAME}." --target "$GITHUB_SHA"
