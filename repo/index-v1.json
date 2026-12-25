@@ -1,6 +1,6 @@
 {
   "repo": {
-    "timestamp": 1798170049000,
+    "timestamp": 1798173366000,
     "version": 20002,
     "name": "Forget About It",
     "icon": "icon.png",
@@ -16,8 +16,8 @@
       "categories": [
         "Internet"
       ],
-      "suggestedVersionName": "74eaeb91c21dfb2d3eac01ffd72af77d4dd58e44",
-      "suggestedVersionCode": "5",
+      "suggestedVersionName": "904189a2fc0667749bd48de1822672325a32c284",
+      "suggestedVersionCode": "7",
       "description": "Forget About It is an Android application for organizing questions\nand reminders.",
       "issueTracker": "https://github.com/forgetaboutitapp/forget-about-it/issues",
       "license": "Unknown",
@@ -27,11 +27,45 @@
       "webSite": "https://github.com/forgetaboutitapp/forget-about-it",
       "added": 1798167092000,
       "packageName": "com.github.forgetaboutitapp.forgetaboutit",
-      "lastUpdated": 1798170049000
+      "lastUpdated": 1798173366000
     }
   ],
   "packages": {
     "com.github.forgetaboutitapp.forgetaboutit": [
+      {
+        "added": 1798173366000,
+        "apkName": "com.github.forgetaboutitapp.forgetaboutit_7.apk",
+        "hash": "45d09e56fd8c92e1bfd4984a6376f895619f0c15e59449ed41fde7d111c616d3",
+        "hashType": "sha256",
+        "minSdkVersion": 28,
+        "nativecode": [
+          "arm64-v8a",
+          "armeabi-v7a",
+          "x86",
+          "x86_64"
+        ],
+        "packageName": "com.github.forgetaboutitapp.forgetaboutit",
+        "sig": "699e044eb6bcc4bc8ba6c3fe1a13b136",
+        "signer": "86a068a613b2c86625349a790eadd991724719dc3664dc92e54438851e70bb62",
+        "size": 46582530,
+        "targetSdkVersion": 36,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.CAMERA",
+            null
+          ],
+          [
+            "com.github.forgetaboutitapp.forgetaboutit.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ]
+        ],
+        "versionCode": 7,
+        "versionName": "904189a2fc0667749bd48de1822672325a32c284"
+      },
       {
         "added": 1798170049000,
         "apkName": "com.github.forgetaboutitapp.forgetaboutit_5.apk",

@@ -14,7 +14,7 @@
       }
     },
     "address": "https://forgetaboutitapp.github.io/forget-about-it/repo",
-    "timestamp": 1798170049000,
+    "timestamp": 1798173366000,
     "categories": {
       "Internet": {
         "name": {
@@ -31,7 +31,7 @@
           "Internet"
         ],
         "issueTracker": "https://github.com/forgetaboutitapp/forget-about-it/issues",
-        "lastUpdated": 1798170049000,
+        "lastUpdated": 1798173366000,
         "sourceCode": "https://github.com/forgetaboutitapp/forget-about-it",
         "webSite": "https://github.com/forgetaboutitapp/forget-about-it",
         "name": {
@@ -46,6 +46,44 @@
         "preferredSigner": "86a068a613b2c86625349a790eadd991724719dc3664dc92e54438851e70bb62"
       },
       "versions": {
+        "45d09e56fd8c92e1bfd4984a6376f895619f0c15e59449ed41fde7d111c616d3": {
+          "added": 1798173366000,
+          "file": {
+            "name": "/com.github.forgetaboutitapp.forgetaboutit_7.apk",
+            "sha256": "45d09e56fd8c92e1bfd4984a6376f895619f0c15e59449ed41fde7d111c616d3",
+            "size": 46582530
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a",
+              "armeabi-v7a",
+              "x86",
+              "x86_64"
+            ],
+            "versionName": "904189a2fc0667749bd48de1822672325a32c284",
+            "versionCode": 7,
+            "usesSdk": {
+              "minSdkVersion": 28,
+              "targetSdkVersion": 36
+            },
+            "signer": {
+              "sha256": [
+                "86a068a613b2c86625349a790eadd991724719dc3664dc92e54438851e70bb62"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.CAMERA"
+              },
+              {
+                "name": "com.github.forgetaboutitapp.forgetaboutit.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+              }
+            ]
+          }
+        },
         "35228180acabf7745e4fb38bfbb4533cbe44c241125cd451a6bf5bb60125df65": {
           "added": 1798170049000,
           "file": {
