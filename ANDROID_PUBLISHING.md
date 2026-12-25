@@ -1,6 +1,6 @@
 # Android and F-Droid publishing
 
-The `Android publish` workflow runs on pushes to `main` and tags beginning with `v`. It runs JVM unit tests, builds a signed release APK, updates a signed F-Droid index, and attaches the APK to a GitHub Release. Previous APKs remain in the F-Droid `repo/` folder and in GitHub Releases. The app's Android `versionCode` is the monotonically increasing Actions run number. Tag builds use the tag as `versionName`; `main` builds use the full commit SHA.
+The `Android publish` workflow runs on pushes to `main` and tags beginning with `v`. It runs JVM unit tests and publishes a signed APK to the F-Droid repo on both triggers. Only explicitly pushed `v*` tags create GitHub Releases; main beta builds do not create Git tags or GitHub Releases. Previous APKs remain in the F-Droid `repo/` folder and tagged APKs remain in GitHub Releases. The app's Android `versionCode` is the monotonically increasing Actions run number. Tag builds use the tag as `versionName`; `main` builds use the full commit SHA.
 
 Local builds use application ID `com.github.forgetaboutitapp.forgetaboutit_local`; CI uses `com.github.forgetaboutitapp.forgetaboutit`.
 
