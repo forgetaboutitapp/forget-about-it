@@ -140,15 +140,11 @@ jobs:
           git commit -m "Publish ${{ steps.version.outputs.name }}" || true
           git push origin HEAD:fdroid-pages
       - name: Publish APK as a GitHub release asset
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
         shell: bash
         run: |
           apk="android-app/app/build/outputs/apk/release/app-release.apk"
-          if [[ "$PRERELEASE" == true ]]; then
-            gh release create "beta-${GITHUB_RUN_NUMBER}" "$apk" --title "Beta ${VERSION_NAME}" --notes "Automated beta from ${GITHUB_SHA}." --prerelease --target "$GITHUB_SHA"
-          else
-            gh release create "$GITHUB_REF_NAME" "$apk" --title "$VERSION_NAME" --notes "Release ${VERSION_NAME}." --target "$GITHUB_SHA"
-          fi
+          gh release create "$GITHUB_REF_NAME" "$apk" --title "$VERSION_NAME" --notes "Release ${VERSION_NAME}." --target "$GITHUB_SHA"
