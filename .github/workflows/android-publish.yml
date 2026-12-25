@@ -74,6 +74,7 @@ jobs:
             git checkout --orphan fdroid-pages
             git rm -rf . || true
           fi
+          python -c "import qrcode; qrcode.make('https://forgetaboutitapp.github.io/forget-about-it/repo', box_size=8, border=4).save('repo-qr.png')"
           mkdir -p repo archive metadata
           echo "$FDROID_REPO_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/fdroid-repo.jks"
           cat > config.yml <<EOF
@@ -85,6 +86,7 @@ jobs:
           keystorepass: ${FDROID_REPO_STORE_PASSWORD}
           keypass: ${FDROID_REPO_KEY_PASSWORD}
           EOF
+          chmod 600 config.yml
           apk="$GITHUB_WORKSPACE/android-app/app/build/outputs/apk/release/app-release.apk"
           cp "$apk" "repo/com.github.forgetaboutitapp.forgetaboutit_${{ steps.version.outputs.code }}.apk"
           cat > metadata/com.github.forgetaboutitapp.forgetaboutit.yml <<'EOF'
@@ -106,10 +108,35 @@ jobs:
           CurrentVersion: '${{ steps.version.outputs.name }}'
           CurrentVersionCode: ${{ steps.version.outputs.code }}
           EOF
+          cat > index.html <<EOF
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Forget About It — Android repository</title>
+            <style>
+              body { max-width: 42rem; margin: 4rem auto; padding: 0 1.25rem; font: 1rem/1.6 system-ui, sans-serif; color: #202124; }
+              h1 { line-height: 1.2; }
+              a { color: #1459a6; }
+              .qr { width: 224px; height: 224px; image-rendering: pixelated; }
+              code { overflow-wrap: anywhere; }
+            </style>
+          </head>
+          <body>
+            <h1>Forget About It</h1>
+            <p>Official Android builds, published through this F-Droid compatible repository.</p>
+            <p><strong>F-Droid repository URL:</strong><br><code>https://forgetaboutitapp.github.io/forget-about-it/repo</code></p>
+            <p><img class="qr" src="repo-qr.png" alt="QR code for the F-Droid repository URL"></p>
+            <p><a href="repo/com.github.forgetaboutitapp.forgetaboutit_${{ steps.version.outputs.code }}.apk">Download latest APK (${{ steps.version.outputs.name }})</a></p>
+            <p><a href="https://github.com/forgetaboutitapp/forget-about-it">Source code and project information</a></p>
+          </body>
+          </html>
+          EOF
           fdroid update --create-metadata --pretty
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add repo archive metadata index.html
+          git add repo archive metadata index.html repo-qr.png
           git commit -m "Publish ${{ steps.version.outputs.name }}" || true
           git push origin HEAD:fdroid-pages
       - name: Publish APK as a GitHub release asset
