@@ -13,5 +13,5 @@ RepoType: git
 Repo: https://github.com/forgetaboutitapp/forget-about-it.git
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 'bba7db50b5636e9a1fbd5a44ebc21a381c8cd672'
-CurrentVersionCode: 4
+CurrentVersion: '74eaeb91c21dfb2d3eac01ffd72af77d4dd58e44'
+CurrentVersionCode: 5
