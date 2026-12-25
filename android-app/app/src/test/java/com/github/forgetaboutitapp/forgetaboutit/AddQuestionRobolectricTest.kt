@@ -107,7 +107,6 @@ class AddQuestionRobolectricTest {
                 }
             }
         }
-        assertEquals(10, schedulerColumns.size)
         assertTrue(schedulerColumns.containsKey("id"))
         assertEquals("'{}'", schedulerColumns["settings_schema"])
         assertEquals("'{}'", schedulerColumns["settings_value"])

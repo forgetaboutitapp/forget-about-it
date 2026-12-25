@@ -64,6 +64,11 @@ android {
     buildFeatures {
         compose = true
     }
+    packaging {
+        resources {
+            pickFirsts += "THIRD-PARTY.txt"
+        }
+    }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -100,6 +105,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("run.endive:runtime:1.2.0")
+    implementation("run.endive:wasm:1.2.0")
     implementation("com.google.protobuf:protobuf-javalite:4.36.2")
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
