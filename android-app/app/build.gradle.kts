@@ -1,3 +1,6 @@
+import com.google.protobuf.gradle.proto
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -11,7 +14,7 @@ val downloadSchedulerProtos by tasks.registering {
         val outputDirectory = schedulerProtoDirectory.get().asFile
         outputDirectory.mkdirs()
         val archive = temporaryDir.resolve("protobufs-v0.1.6.zip")
-        java.net.URL("https://buf.build/forgetaboutitapp/protobufs/archive/v0.1.6.zip")
+        URI("https://buf.build/forgetaboutitapp/protobufs/archive/v0.1.6.zip").toURL()
             .openStream()
             .use { input -> archive.outputStream().use(input::copyTo) }
         copy {
@@ -23,22 +26,32 @@ val downloadSchedulerProtos by tasks.registering {
 
 android {
     namespace = "com.github.forgetaboutitapp.forgetaboutit"
+    val ciBuild = providers.gradleProperty("ciBuild").orNull == "true"
+    val signingStorePath = providers.gradleProperty("releaseStoreFile").orNull
     compileSdk {
         version = release(36)
     }
 
     defaultConfig {
-        applicationId = "com.github.forgetaboutitapp.forgetaboutit"
+        applicationId = if (ciBuild) "com.github.forgetaboutitapp.forgetaboutit" else "com.github.forgetaboutitapp.forgetaboutit_local"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("versionName").orNull ?: "local"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
+            if (signingStorePath != null) {
+                signingConfig = signingConfigs.create("ciRelease") {
+                    storeFile = file(signingStorePath)
+                    storePassword = providers.gradleProperty("releaseStorePassword").orNull
+                    keyAlias = providers.gradleProperty("releaseKeyAlias").orNull
+                    keyPassword = providers.gradleProperty("releaseKeyPassword").orNull
+                }
+            }
             optimization {
                 enable = false
             }
@@ -57,7 +70,9 @@ android {
         }
     }
     sourceSets {
-        getByName("main").proto.srcDir(schedulerProtoDirectory)
+        getByName("main").proto {
+            srcDir(schedulerProtoDirectory)
+        }
     }
 }
 

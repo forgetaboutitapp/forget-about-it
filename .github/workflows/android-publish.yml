@@ -1,0 +1,124 @@
+name: Android publish
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: 'platforms;android-36'
+      - name: Run unit tests
+        working-directory: android-app
+        run: ./gradlew testDebugUnitTest --no-daemon
+      - name: Set build version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+      - name: Build release APK
+        working-directory: android-app
+        env:
+          ANDROID_SIGNING_KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
+        run: |
+          echo "$ANDROID_SIGNING_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          ./gradlew assembleRelease -PciBuild=true -PversionName='${{ steps.version.outputs.name }}' -PversionCode='${{ steps.version.outputs.code }}' -PreleaseStoreFile="$RUNNER_TEMP/release.jks" -PreleaseStorePassword='${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}' -PreleaseKeyAlias='${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}' -PreleaseKeyPassword='${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}' --no-daemon
+      - name: Prepare F-Droid repository workspace
+        uses: actions/checkout@v4
+        with:
+          path: fdroid-site
+          fetch-depth: 0
+      - name: Generate and sign F-Droid index
+        env:
+          FDROID_REPO_KEYSTORE: ${{ secrets.FDROID_REPO_KEYSTORE }}
+          FDROID_REPO_STORE_PASSWORD: ${{ secrets.FDROID_REPO_STORE_PASSWORD }}
+          FDROID_REPO_KEY_ALIAS: ${{ secrets.FDROID_REPO_KEY_ALIAS }}
+          FDROID_REPO_KEY_PASSWORD: ${{ secrets.FDROID_REPO_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          python -m pip install --user fdroidserver
+          export PATH="$HOME/.local/bin:$PATH"
+          cd fdroid-site
+          git fetch origin fdroid-pages || true
+          if git show-ref --verify --quiet refs/remotes/origin/fdroid-pages; then
+            git checkout -B fdroid-pages origin/fdroid-pages
+          else
+            git checkout --orphan fdroid-pages
+            git rm -rf . || true
+          fi
+          mkdir -p repo archive metadata
+          echo "$FDROID_REPO_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/fdroid-repo.jks"
+          cat > config.yml <<EOF
+          repo_url: https://forgetaboutitapp.github.io/forget-about-it/repo
+          repo_name: Forget About It
+          repo_description: Official beta and release builds of Forget About It.
+          repo_keyalias: ${FDROID_REPO_KEY_ALIAS}
+          keystore: ${RUNNER_TEMP}/fdroid-repo.jks
+          keystorepass: ${FDROID_REPO_STORE_PASSWORD}
+          keypass: ${FDROID_REPO_KEY_PASSWORD}
+          EOF
+          apk="$GITHUB_WORKSPACE/android-app/app/build/outputs/apk/release/app-release.apk"
+          cp "$apk" "repo/com.github.forgetaboutitapp.forgetaboutit_${{ steps.version.outputs.code }}.apk"
+          cat > metadata/com.github.forgetaboutitapp.forgetaboutit.yml <<'EOF'
+          Name: Forget About It
+          Summary: Remember what matters.
+          Description: |-
+            Forget About It is an Android application for organizing questions
+            and reminders.
+          WebSite: https://github.com/forgetaboutitapp/forget-about-it
+          IssueTracker: https://github.com/forgetaboutitapp/forget-about-it/issues
+          Categories:
+            - Internet
+          License: Unknown
+          SourceCode: https://github.com/forgetaboutitapp/forget-about-it
+          RepoType: git
+          Repo: https://github.com/forgetaboutitapp/forget-about-it.git
+          AutoUpdateMode: None
+          UpdateCheckMode: None
+          CurrentVersion: '${{ steps.version.outputs.name }}'
+          CurrentVersionCode: ${{ steps.version.outputs.code }}
+          EOF
+          fdroid update --create-metadata --pretty
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add repo archive metadata index.html
+          git commit -m "Publish ${{ steps.version.outputs.name }}" || true
+          git push origin HEAD:fdroid-pages
+      - name: Publish APK as a GitHub release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        shell: bash
+        run: |
+          apk="android-app/app/build/outputs/apk/release/app-release.apk"
+          if [[ "$PRERELEASE" == true ]]; then
+            gh release create "beta-${GITHUB_RUN_NUMBER}" "$apk" --title "Beta ${VERSION_NAME}" --notes "Automated beta from ${GITHUB_SHA}." --prerelease --target "$GITHUB_SHA"
+          else
+            gh release create "$GITHUB_REF_NAME" "$apk" --title "$VERSION_NAME" --notes "Release ${VERSION_NAME}." --target "$GITHUB_SHA"
+          fi
