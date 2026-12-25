@@ -2,10 +2,10 @@ package com.github.forgetaboutitapp.forgetaboutit
 
 import run.endive.runtime.ExportFunction
 import run.endive.runtime.Instance
-import run.endive.runtime.memory.ByteBufferMemory
+import run.endive.runtime.ByteBufferMemory
 import run.endive.wasm.Parser
-import scheduler.v1.FromScheduler
-import scheduler.v1.ToScheduler
+import com.forgetaboutit.protobufs.scheduler.v1.FromScheduler
+import com.forgetaboutit.protobufs.scheduler.v1.ToScheduler
 import java.util.Date
 
 private const val WASM_PAGE_SIZE = 65_536L
